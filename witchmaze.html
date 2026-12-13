@@ -189,13 +189,43 @@
   footer a:hover { color: var(--gold); }
   footer .copy { margin-top: 10px; color: #5f573f; }
 
+  /* 사운드 토글 버튼 */
+  .sound-toggle {
+    position: fixed; top: 18px; right: 18px; z-index: 50;
+    width: 48px; height: 48px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 20px; cursor: pointer; user-select: none;
+    background: rgba(20, 14, 9, .72); color: var(--gold-soft);
+    border: 1px solid rgba(216,178,90,.45);
+    box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease;
+  }
+  .sound-toggle:hover { transform: scale(1.06); border-color: var(--gold); color: #fff; box-shadow: 0 8px 22px rgba(216,178,90,.3); }
+  .sound-toggle.playing { color: var(--flame); border-color: rgba(255,154,60,.5); box-shadow: 0 0 16px rgba(255,154,60,.28); }
+  /* 재생 중 은은한 고동 */
+  .sound-toggle.playing::after {
+    content: ""; position: absolute; inset: -4px; border-radius: 50%;
+    border: 1px solid rgba(255,154,60,.35); animation: pulse 2.2s ease-out infinite;
+  }
+  @keyframes pulse { 0%{ transform: scale(1); opacity: .6; } 100%{ transform: scale(1.35); opacity: 0; } }
+
   @media (max-width: 760px) {
     .torch { display: none; }
     .rune-grid { grid-template-columns: 1fr; gap: 26px; }
+    .sound-toggle { top: 14px; right: 14px; width: 44px; height: 44px; font-size: 18px; }
   }
 </style>
 </head>
 <body>
+
+  <!-- ===================== 로비 사운드 ===================== -->
+  <!-- 사운드 파일을 assets/witchmaze-lobby.mp3 로 넣으면 재생됩니다. (ogg도 쓰면 아래 source 주석 해제) -->
+  <audio id="bgm" loop preload="auto">
+    <source src="assets/witchmaze-lobby.mp3" type="audio/mpeg" />
+    <!-- <source src="assets/witchmaze-lobby.ogg" type="audio/ogg" /> -->
+  </audio>
+  <button class="sound-toggle" id="soundToggle" type="button" aria-label="로비 사운드 켜기/끄기" aria-pressed="false" title="로비 사운드">🔈</button>
 
   <!-- ===================== HERO ===================== -->
   <header class="hero">
@@ -315,6 +345,62 @@
   </footer>
 
   <script>
+    // 로비 사운드: 첫 사용자 동작(클릭/스크롤/터치/키)에 재생 시작 + 토글
+    (function () {
+      var audio = document.getElementById("bgm");
+      var btn = document.getElementById("soundToggle");
+      if (!audio || !btn) return;
+
+      audio.volume = 0.4;
+      var ICON_ON = "🔊", ICON_OFF = "🔇", ICON_IDLE = "🔈";
+      var started = false;
+
+      // 사용자가 이전에 꺼둔 적이 있으면 기억
+      var userMuted = false;
+      try { userMuted = localStorage.getItem("wm_bgm_muted") === "1"; } catch (e) {}
+
+      function setPlaying(on) {
+        btn.classList.toggle("playing", on);
+        btn.textContent = on ? ICON_ON : (started ? ICON_OFF : ICON_IDLE);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+
+      function play() {
+        var p = audio.play();
+        if (p && p.catch) {
+          p.then(function () { started = true; setPlaying(true); })
+           .catch(function () { /* 아직 자동재생 차단됨 — 다음 동작을 기다림 */ });
+        } else { started = true; setPlaying(true); }
+      }
+
+      // 첫 상호작용에서 자동 시작 (사용자가 꺼두지 않았을 때만)
+      function kickoff() {
+        if (userMuted) return;
+        play();
+      }
+      var gestures = ["pointerdown", "keydown", "scroll", "touchstart"];
+      gestures.forEach(function (ev) {
+        window.addEventListener(ev, kickoff, { once: true, passive: true });
+      });
+
+      // 토글 버튼: 사용자가 직접 켜고 끄기
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (!audio.paused) {
+          audio.pause();
+          setPlaying(false);
+          userMuted = true;
+          try { localStorage.setItem("wm_bgm_muted", "1"); } catch (er) {}
+        } else {
+          userMuted = false;
+          try { localStorage.setItem("wm_bgm_muted", "0"); } catch (er) {}
+          play();
+        }
+      });
+
+      setPlaying(false);
+    })();
+
     // 불씨 생성
     (function () {
       var host = document.getElementById("embers");
