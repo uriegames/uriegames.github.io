@@ -176,6 +176,36 @@
   .rune-grid .media { border-radius: var(--radius); overflow: hidden; border: 1px solid rgba(88,176,255,.25); box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 30px rgba(88,176,255,.12); }
   .rune-grid .media img { width: 100%; display: block; }
 
+  /* 이미지 확대 보기 */
+  .zoomable { cursor: zoom-in; }
+  .lightbox {
+    position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+    padding: 56px 64px; background: rgba(5,4,3,.92); backdrop-filter: blur(4px);
+    opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s;
+  }
+  .lightbox.open { opacity: 1; visibility: visible; }
+  .lightbox figure { margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .lightbox img {
+    max-width: 100%; max-height: calc(100vh - 150px); object-fit: contain; display: block; cursor: zoom-out;
+    border: 1px solid rgba(216,178,90,.3); border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.7);
+    transform: scale(.96); transition: transform .25s ease;
+  }
+  .lightbox.open img { transform: scale(1); }
+  .lightbox figcaption { color: var(--parch); font-size: 14px; letter-spacing: .5px; text-align: center; }
+  .lb-btn {
+    position: absolute; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(21,17,13,.85); border: 1px solid rgba(216,178,90,.45); color: var(--gold-soft);
+    font-size: 22px; line-height: 1; cursor: pointer; transition: background .2s, color .2s;
+  }
+  .lb-btn:hover { background: var(--stone-2); color: var(--flame); }
+  .lb-close { top: 16px; right: 16px; }
+  .lb-prev { left: 12px; top: 50%; transform: translateY(-50%); }
+  .lb-next { right: 12px; top: 50%; transform: translateY(-50%); }
+  @media (max-width: 640px) {
+    .lightbox { padding: 64px 10px 24px; }
+    .lb-prev, .lb-next { top: auto; bottom: 14px; transform: none; }
+  }
+
   /* CTA */
   .cta-band { background: radial-gradient(90% 120% at 50% -20%, #33230f 0%, transparent 60%), var(--stone-0); text-align: center; }
   .cta-band h2 { font-family: "Cinzel", serif; font-weight: 700; font-size: clamp(28px, 5vw, 46px); color: #f2e6c6; margin-bottom: 12px; }
@@ -301,7 +331,6 @@
       <div class="sec-title reveal"><h2>게임 화면</h2></div>
       <div class="shot-grid">
         <div class="shot reveal"><img src="assets/witchmaze-hero.webp" alt="WitchMaze 타이틀 화면" loading="lazy" /><div class="cap">횃불이 밝힌 미궁의 입구</div></div>
-        <div class="shot reveal"><img src="assets/witchmaze-play1.png" alt="던전 17층 전투" loading="lazy" /><div class="cap">던전 17층 · 몰려드는 적들과의 교전</div></div>
         <div class="shot reveal"><img src="assets/witchmaze-play2.webp" alt="던전 7층 전투" loading="lazy" /><div class="cap">상태이상을 주고받는 실시간 전투</div></div>
         <div class="shot reveal"><img src="assets/witchmaze-clear.png" alt="던전 클리어 결과" loading="lazy" /><div class="cap">클리어 정산 · 점수와 소울 획득</div></div>
       </div>
@@ -344,7 +373,73 @@
     <div class="copy">© 2026 우리에 게임즈. All rights reserved.</div>
   </footer>
 
+  <!-- 이미지 확대 보기 -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="이미지 크게 보기" aria-hidden="true">
+    <button class="lb-btn lb-close" type="button" aria-label="닫기">✕</button>
+    <button class="lb-btn lb-prev" type="button" aria-label="이전 이미지">‹</button>
+    <figure>
+      <img alt="" />
+      <figcaption></figcaption>
+    </figure>
+    <button class="lb-btn lb-next" type="button" aria-label="다음 이미지">›</button>
+  </div>
+
   <script>
+    // 이미지 클릭 → 크게 보기
+    (function () {
+      var lb = document.getElementById("lightbox");
+      if (!lb) return;
+      var big = lb.querySelector("img"), cap = lb.querySelector("figcaption");
+      var imgs = Array.prototype.slice.call(document.querySelectorAll(".shot img, .rune-grid .media img"));
+      var idx = 0, lastFocus = null;
+
+      function captionOf(img) {
+        var c = img.parentNode.querySelector(".cap");
+        return c ? c.textContent : img.alt;
+      }
+      function show(i) {
+        idx = (i + imgs.length) % imgs.length;
+        big.src = imgs[idx].currentSrc || imgs[idx].src;
+        big.alt = imgs[idx].alt;
+        cap.textContent = captionOf(imgs[idx]);
+      }
+      function open(i) {
+        lastFocus = document.activeElement;
+        show(i);
+        lb.classList.add("open");
+        lb.setAttribute("aria-hidden", "false");
+        document.body.style.overflow = "hidden";
+        lb.querySelector(".lb-close").focus();
+      }
+      function close() {
+        lb.classList.remove("open");
+        lb.setAttribute("aria-hidden", "true");
+        document.body.style.overflow = "";
+        if (lastFocus) lastFocus.focus();
+      }
+
+      imgs.forEach(function (img, i) {
+        img.classList.add("zoomable");
+        img.setAttribute("tabindex", "0");
+        img.addEventListener("click", function () { open(i); });
+        img.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(i); }
+        });
+      });
+      if (imgs.length < 2) { lb.querySelector(".lb-prev").hidden = true; lb.querySelector(".lb-next").hidden = true; }
+
+      lb.querySelector(".lb-close").addEventListener("click", close);
+      lb.querySelector(".lb-prev").addEventListener("click", function (e) { e.stopPropagation(); show(idx - 1); });
+      lb.querySelector(".lb-next").addEventListener("click", function (e) { e.stopPropagation(); show(idx + 1); });
+      lb.addEventListener("click", function (e) { if (e.target === lb || e.target === big) close(); });
+      document.addEventListener("keydown", function (e) {
+        if (!lb.classList.contains("open")) return;
+        if (e.key === "Escape") close();
+        else if (e.key === "ArrowLeft") show(idx - 1);
+        else if (e.key === "ArrowRight") show(idx + 1);
+      });
+    })();
+
     // 로비 사운드: 첫 사용자 동작(클릭/스크롤/터치/키)에 재생 시작 + 토글
     (function () {
       var audio = document.getElementById("bgm");
