@@ -261,38 +261,7 @@
   .bgm-toggle[aria-pressed="false"] .i-on { display: none; }
   .bgm-toggle[aria-pressed="false"] .i-off { display: block; }
 
-  /* ===== 시작 화면: 브라우저가 자동재생을 막았을 때만 뜸. 한 번 누르면 소리와 함께 시작 ===== */
-  .start-gate {
-    position: fixed; inset: 0; z-index: 100; display: flex;
-    background:
-      radial-gradient(ellipse 70% 50% at 50% 42%, rgba(80,110,210,.6), transparent 70%),
-      linear-gradient(180deg, rgba(15,22,74,.97), rgba(25,38,106,.97));
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    transition: opacity .45s ease;
-  }
-  .start-gate[hidden] { display: none; }
-  .start-gate.leaving { opacity: 0; pointer-events: none; }
-  .start-gate-hit {
-    flex: 1; appearance: none; border: 0; background: transparent; color: inherit; font: inherit;
-    cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; padding: 24px 20px 90px; text-align: center;
-  }
-  .start-gate-hit:focus-visible { outline: none; }
-  .start-gate-hit:focus-visible .sg-touch { outline: 3px solid var(--cyan); outline-offset: 10px; border-radius: 6px; }
-  .sg-logo { width: min(560px, 86vw); height: auto; filter: drop-shadow(0 14px 24px rgba(0,0,0,.45)); animation: logoBob 3.4s ease-in-out infinite; }
-  @keyframes logoBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-  .sg-touch { margin-top: 18px; font-size: clamp(22px, 4.4vw, 32px); letter-spacing: 4px; animation: sgBlink 1.3s ease-in-out infinite; }
-  .sg-hint { color: var(--text-dim); font-size: 14px; font-weight: 500; letter-spacing: 1px; }
-  @keyframes sgBlink { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
-  .sg-silent {
-    position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
-    appearance: none; border: 0; background: none; cursor: pointer; padding: 10px 14px;
-    color: var(--text-dim); font: 500 13px/1 "Noto Sans KR", sans-serif;
-    text-decoration: underline; text-underline-offset: 4px;
-  }
-  .sg-silent:hover { color: #fff; }
-  .sg-silent:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
-  @media (prefers-reduced-motion: reduce) { .sg-logo, .sg-touch, .ghost { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .ghost { animation: none; } }
 
   @media (max-width: 640px) {
     .moon { width: 92px; height: 92px; top: 6%; right: 7%; }
@@ -468,16 +437,6 @@
     <span>BGM</span>
   </button>
 
-  <!-- 시작 화면 (자동재생이 막혔을 때만 스크립트가 보여줌) -->
-  <div class="start-gate" id="start-gate" role="dialog" aria-modal="true" aria-label="시작 화면" hidden>
-    <button class="start-gate-hit" id="start-gate-go" type="button">
-      <img class="sg-logo" src="assets/pg-logo.webp" width="900" height="528" alt="막아라! 종이유령 대습격" />
-      <span class="sg-touch outline y">TOUCH TO START</span>
-      <span class="sg-hint">🔊 소리와 함께 시작해요</span>
-    </button>
-    <button class="sg-silent" id="start-gate-silent" type="button">소리 없이 보기</button>
-  </div>
-
   <script>
     // 별 생성
     (function () {
@@ -506,14 +465,11 @@
     })();
 
     // 로비 BGM: 기본은 소리 켜짐. 들어오면 바로 재생하고,
-    // 브라우저가 자동재생을 막으면 'TOUCH TO START' 시작 화면을 띄워 한 번 누르면 소리와 함께 시작.
+    // 브라우저가 자동재생을 막으면 그대로 둠 (우측 하단 BGM 버튼으로 켤 수 있음).
     // 끈 상태는 기억하지 않음(매번 기본 켜짐). 탭이 가려지면 잠시 멈춤.
     (function () {
       var audio = document.getElementById("bgm");
       var btn = document.getElementById("bgm-toggle");
-      var gate = document.getElementById("start-gate");
-      var go = document.getElementById("start-gate-go");
-      var silent = document.getElementById("start-gate-silent");
       if (!audio || !btn) return;
 
       var VOLUME = 0.6;        // 웹페이지용으로 살짝 낮춤 (iOS는 무시하고 기기 볼륨을 따름)
@@ -547,27 +503,6 @@
 
       function pause() { clearInterval(fadeTimer); audio.pause(); render(); }
 
-      // ----- 시작 화면 -----
-      function openGate() {
-        if (!gate) return;
-        gate.hidden = false;
-        document.documentElement.style.overflow = "hidden";
-        try { go.focus({ preventScroll: true }); } catch (e) { go.focus(); }
-      }
-      function closeGate() {
-        if (!gate || gate.hidden) return;
-        gate.classList.add("leaving");
-        document.documentElement.style.overflow = "";
-        setTimeout(function () { gate.hidden = true; gate.classList.remove("leaving"); }, 450);
-      }
-      if (gate) {
-        go.addEventListener("click", function () { muted = false; play(); closeGate(); });
-        silent.addEventListener("click", function () { muted = true; closeGate(); render(); });
-        gate.addEventListener("keydown", function (e) {
-          if (e.key === "Escape") { muted = true; closeGate(); render(); }
-        });
-      }
-
       btn.addEventListener("click", function () {
         if (!audio.paused) { muted = true; pause(); }
         else { muted = false; play(); }
@@ -585,7 +520,7 @@
       audio.addEventListener("pause", render);
 
       render();
-      play().then(function (ok) { if (!ok && !muted) openGate(); });
+      play();
     })();
   </script>
 </body>
