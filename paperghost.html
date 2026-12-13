@@ -189,6 +189,7 @@
     display: block; width: 100%; height: auto; border-radius: 22px;
     border: 4px solid var(--ink); box-shadow: 0 10px 0 var(--ink);
   }
+  .tour-media.bare img { border: 0; border-radius: 0; box-shadow: none; filter: drop-shadow(0 10px 18px rgba(0,0,0,.35)); }
   .tour-text { max-width: 600px; margin: 30px auto 0; }
   .tour-text .kicker { margin-bottom: 16px; }
   .tour-text p { color: var(--text-dim); font-size: 16.5px; line-height: 1.8; }
@@ -300,7 +301,10 @@
   <section class="band intro dots" id="about">
     <div class="wrap reveal">
       <p class="outline">밤이 깊으면, 종이로 접은 유령들이<br /><span class="y">달빛을 타고</span> 몰려옵니다.<br />우리 집은 우리가 지킨다, 햄스터 부대 출동!</p>
-      <!-- 키아트: 보스가 나오는 기존 그림은 스포일러라 내림. 일반 적만 나오는 새 그림을 받으면 여기에 넣기 -->
+      <!-- 키아트: 보스는 스포일러라 넣지 않음 (일반 유령 + 엘리트 유령 실루엣만) -->
+      <div class="keyart">
+        <img src="assets/pg-keyart-v2.webp" width="1600" height="840" alt="고글 쓴 햄스터가 집을 지키고, 종이유령과 상자유령 무리가 몰려오며 뒤로 거대한 유령 실루엣이 보이는 밤 풍경" />
+      </div>
     </div>
   </section>
 
@@ -326,31 +330,33 @@
 
       <div class="tour-row reveal">
         <h3 class="outline tour-title">햄스터 부대, <span class="y">집합!</span></h3>
-        <div class="tour-media">
-          <img src="assets/pg-turrets.webp" width="820" height="845" loading="lazy" alt="햄스터 터렛 6종 카드(기본 터렛, 락온 터렛, 인피니티, 슬로우 터렛, 스파크 터렛, 털실 폭탄)와 기본 터렛이 레벨 1~3으로 진화하는 모습" />
+        <div class="tour-media bare">
+          <img src="assets/pg-turrets-v2.webp" width="1100" height="1153" loading="lazy" alt="햄스터 터렛 6종 카드(1 기본 터렛, 2 레이저 터렛, 3 빔 터렛, 4 슬로우 터렛, 5 스파크 터렛, 6 털실 폭탄)와 기본 터렛이 레벨 1~3으로 모습이 바뀌는 모습" />
         </div>
         <div class="tour-text">
           <span class="kicker k-cyan">TOWER DEFENSE</span>
           <p>유령이 몰려오는 길목을 읽고 햄스터 터렛을 배치하세요.</p>
           <ul>
-            <li>씨앗을 쏘는 기본 터렛부터 무제한 사거리의 인피니티까지</li>
-            <li>느려지게 하는 슬로우, 전기가 퍼지는 스파크 터렛</li>
+            <li>씨앗을 1발씩 쏘는 기본 터렛</li>
+            <li>한 녀석만 집중하는 레이저 터렛, 무제한 사거리의 빔 터렛</li>
+            <li>느려지게 하는 슬로우 터렛, 전기가 퍼지는 스파크 터렛</li>
             <li>돌과 나무를 부수는 털실 폭탄</li>
-            <li>레벨업하면 모습까지 진화!</li>
+            <li>레벨업하면 모습이 바뀐다!</li>
           </ul>
         </div>
       </div>
 
       <div class="tour-row reveal">
         <h3 class="outline tour-title">매 판 달라지는 <span class="y">운명</span></h3>
-        <div class="tour-media">
-          <img src="assets/pg-fate.webp" width="860" height="769" loading="lazy" alt="운명 카드 세 장(폭발 시간 감소, 스파크 터렛 획득, 터렛 공격력 증가)과 잠재능력 즉사·과부하·낙인 설명" />
+        <div class="tour-media bare wide">
+          <img src="assets/pg-fate-v2.webp" width="1300" height="957" loading="lazy" alt="운명 카드 세 장(별 1개 스파크 터렛 획득, 별 3개 유령 처치 보수 증가, 별 5개 터렛 공격력 증가)과, 별 5개를 채우면 열리는 잠재능력 즉사·과부하·낙인 설명" />
         </div>
         <div class="tour-text">
           <span class="kicker k-pink">ROGUELITE</span>
-          <p>지역을 깰 때마다 운명 카드 한 장. 공격력? 새 터렛? 폭탄?<br />17번의 선택이 매 판 다른 나만의 빌드를 만듭니다.</p>
+          <p>지역을 깰 때마다 운명 카드 한 장. 공격력? 새 터렛? 보수?<br />17번의 선택이 매 판 다른 나만의 빌드를 만듭니다.</p>
           <ul>
-            <li>운명이 쌓이면 즉사 · 과부하 · 낙인 잠재능력까지</li>
+            <li>같은 운명을 모아 별 5개를 채우면 잠재능력 각성!</li>
+            <li>터렛 공격력 ★5 → 즉사 · 공격 속도 ★5 → 과부하 · 사거리 ★5 → 낙인</li>
           </ul>
         </div>
       </div>
@@ -358,7 +364,7 @@
       <div class="tour-row reveal">
         <h3 class="outline tour-title">점점 깊어지는 <span class="y">모험</span></h3>
         <div class="tour-media wide">
-          <img src="assets/pg-regions.webp" width="975" height="410" loading="lazy" alt="시작의 정원, 잉크 바다, 버려진 도서관 세 지역의 집 그림, 지역마다 맵 6개" />
+          <img src="assets/pg-regions-v2.webp" width="1640" height="693" loading="lazy" alt="시작의 정원, 잉크 바다, 버려진 도서관 세 지역의 실제 맵을 가로로 나란히 이어 붙인 그림, 지역마다 맵 6개" />
         </div>
         <div class="tour-text">
           <span class="kicker k-cyan">3개 지역 × 18개 맵</span>
