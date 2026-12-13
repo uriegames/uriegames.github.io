@@ -187,9 +187,34 @@
   footer a:hover { color: var(--moon); }
   footer .copy { margin-top: 10px; color: #5a6186; }
 
+  /* ===== 배경음(로비 BGM) 켜기/끄기 버튼 ===== */
+  .bgm-toggle {
+    position: fixed; right: 20px; bottom: 20px; z-index: 50;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 16px 10px 13px; border-radius: 999px; cursor: pointer;
+    font: 700 13px/1 "Noto Sans KR", sans-serif; letter-spacing: 1px;
+    color: var(--moon); background: rgba(13, 20, 48, .78);
+    border: 1px solid rgba(247, 237, 197, .35);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    transition: transform .18s ease, border-color .18s ease, color .18s ease;
+  }
+  .bgm-toggle:hover { transform: translateY(-2px); border-color: var(--moon); }
+  .bgm-toggle:focus-visible { outline: 2px solid var(--moon); outline-offset: 3px; }
+  .bgm-toggle svg { width: 18px; height: 18px; display: block; }
+  .bgm-toggle .i-off { display: none; }
+  .bgm-toggle[aria-pressed="false"] { color: var(--text-dim); border-color: rgba(255, 255, 255, .2); }
+  .bgm-toggle[aria-pressed="false"] .i-on { display: none; }
+  .bgm-toggle[aria-pressed="false"] .i-off { display: block; }
+  /* 브라우저가 자동재생을 막아 첫 터치를 기다리는 중 */
+  .bgm-toggle.waiting { animation: bgmPulse 1.8s ease-in-out infinite; }
+  @keyframes bgmPulse { 0%,100% { box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 0 rgba(247,237,197,.45); } 50% { box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 9px rgba(247,237,197,0); } }
+  @media (prefers-reduced-motion: reduce) { .bgm-toggle.waiting { animation: none; } }
+
   @media (max-width: 640px) {
     .moon { width: 92px; height: 92px; top: 7%; right: 8%; }
     .ghost.g1 { width: 48px; } .ghost.g3 { width: 40px; }
+    .bgm-toggle { right: 14px; bottom: 14px; }
   }
 </style>
 </head>
@@ -287,6 +312,15 @@
     <div class="copy">© 2026 우리에 게임즈. All rights reserved.</div>
   </footer>
 
+  <!-- ===================== 로비 BGM =====================
+       게임의 스테이지1 로비 곡(폴디드 팬텀 로비1). 앞뒤에 1초쯤 무음이 있어 루프 이음매가 들리지 않음 -->
+  <audio id="bgm" src="assets/paperghost-lobby.mp3" preload="auto" loop></audio>
+  <button class="bgm-toggle" id="bgm-toggle" type="button" aria-pressed="false" aria-label="배경음 켜기">
+    <svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>
+    <span>BGM</span>
+  </button>
+
   <script>
     // 별 생성
     (function () {
@@ -312,6 +346,84 @@
         entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("show"); io.unobserve(e.target); } });
       }, { threshold: 0.18 });
       items.forEach(function (el) { io.observe(el); });
+    })();
+
+    // 로비 BGM: 들어오면 바로 재생. 브라우저가 자동재생을 막으면 첫 클릭/터치/키 입력 때 재생.
+    // 사용자가 끄면 그 선택을 기억(localStorage)하고, 탭이 가려지면 잠시 멈춤.
+    (function () {
+      var audio = document.getElementById("bgm");
+      var btn = document.getElementById("bgm-toggle");
+      if (!audio || !btn) return;
+
+      var KEY = "paperghost-bgm-muted";
+      var VOLUME = 0.6;        // 웹페이지용으로 살짝 낮춤 (iOS는 무시하고 기기 볼륨을 따름)
+      var SKIP_INTRO = 1.0;    // 곡 앞의 약 1초 무음을 첫 재생 때만 건너뜀
+      var muted = false, started = false, resumeOnShow = false, fadeTimer = null;
+      try { muted = localStorage.getItem(KEY) === "1"; } catch (e) {}
+
+      function render() {
+        var on = !audio.paused;
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-label", on ? "배경음 끄기" : "배경음 켜기");
+        btn.classList.toggle("waiting", !on && !muted);
+      }
+
+      function fadeIn() {
+        clearInterval(fadeTimer);
+        audio.volume = 0;
+        fadeTimer = setInterval(function () {
+          var v = Math.min(VOLUME, audio.volume + VOLUME / 20);
+          audio.volume = v;
+          if (v >= VOLUME) clearInterval(fadeTimer);
+        }, 60);
+      }
+
+      function play() {
+        if (!started) { try { audio.currentTime = SKIP_INTRO; } catch (e) {} }
+        var p = audio.play();
+        if (p && p.then) {
+          p.then(function () { started = true; fadeIn(); removeGestureWait(); render(); })
+           .catch(function () { render(); });   // 자동재생 차단 → 첫 입력을 기다림
+        } else { started = true; render(); }
+      }
+
+      function pause() { clearInterval(fadeTimer); audio.pause(); render(); }
+
+      // 자동재생이 막혔을 때: 페이지 아무 곳이나 처음 누르면 재생 (버튼은 자기 클릭 처리에 맡김)
+      var GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
+      function onGesture(e) {
+        if (muted || !audio.paused) return;
+        if (e.target && e.target.closest && e.target.closest("#bgm-toggle")) return;
+        play();
+      }
+      function removeGestureWait() {
+        GESTURES.forEach(function (t) { document.removeEventListener(t, onGesture, true); });
+      }
+      GESTURES.forEach(function (t) { document.addEventListener(t, onGesture, true); });
+
+      btn.addEventListener("click", function () {
+        if (!audio.paused) {
+          muted = true; pause();
+        } else {
+          muted = false; play();
+        }
+        try { localStorage.setItem(KEY, muted ? "1" : "0"); } catch (e) {}
+        render();
+      });
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+          if (!audio.paused) { resumeOnShow = true; pause(); }
+        } else if (resumeOnShow && !muted) {
+          resumeOnShow = false; play();
+        }
+      });
+
+      audio.addEventListener("play", render);
+      audio.addEventListener("pause", render);
+
+      render();
+      if (!muted) play();
     })();
   </script>
 </body>
