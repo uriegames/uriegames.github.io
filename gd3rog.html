@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WitchMaze — 3D Pixel Dungeon</title>
+<meta name="description" content="횃불 하나 들고 내려가는 3D 픽셀 던전 로그라이크. 매번 바뀌는 미궁, 룬 트리 성장, 협동 플레이." />
+<meta property="og:title" content="WitchMaze — 3D Pixel Dungeon" />
+<meta property="og:description" content="횃불 하나 들고 내려가는 3D 픽셀 던전 로그라이크. 매번 바뀌는 미궁과 룬 트리 성장." />
+<meta property="og:image" content="assets/witchmaze-hero.webp" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --stone-0: #0a0807;
+    --stone-1: #15110d;
+    --stone-2: #211913;
+    --gold: #d8b25a;
+    --gold-soft: #ecd08a;
+    --flame: #ff9a3c;
+    --flame-deep: #e8661f;
+    --mana: #58b0ff;
+    --parch: #ece0c6;
+    --text-dim: #b4a888;
+    --text-faint: #8a7f66;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--parch);
+    background: var(--stone-0);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .serif { font-family: "Cinzel", "Noto Sans KR", serif; }
+
+  a { color: inherit; }
+
+  /* ===== HERO ===== */
+  .hero {
+    position: relative;
+    min-height: 100svh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 90px 20px 130px;
+    overflow: hidden;
+    background:
+      radial-gradient(100% 70% at 50% 0%, #2a1c10 0%, transparent 60%),
+      linear-gradient(180deg, #120d09 0%, var(--stone-0) 70%);
+  }
+  /* 돌벽 질감 */
+  .hero::before {
+    content: ""; position: absolute; inset: 0; z-index: 0; opacity: .5;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 56px, rgba(0,0,0,.35) 56px 58px),
+      repeating-linear-gradient(90deg, transparent 0 92px, rgba(0,0,0,.28) 92px 94px);
+    -webkit-mask-image: radial-gradient(90% 80% at 50% 25%, #000 25%, transparent 80%);
+            mask-image: radial-gradient(90% 80% at 50% 25%, #000 25%, transparent 80%);
+  }
+  /* 횃불 두 개 */
+  .torch { position: absolute; top: 20%; z-index: 1; width: 160px; height: 300px; pointer-events: none; }
+  .torch.left { left: 4%; } .torch.right { right: 4%; }
+  .torch .glow {
+    position: absolute; top: 0; left: 50%; width: 220px; height: 260px; transform: translateX(-50%);
+    background: radial-gradient(circle at 50% 30%, rgba(255,160,70,.55), rgba(232,102,31,.22) 45%, transparent 70%);
+    filter: blur(6px);
+    animation: flicker 2.4s ease-in-out infinite;
+  }
+  .torch.right .glow { animation-delay: .9s; }
+  @keyframes flicker {
+    0%,100% { opacity: .85; transform: translateX(-50%) scale(1); }
+    40% { opacity: 1; transform: translateX(-51%) scale(1.06); }
+    70% { opacity: .7; transform: translateX(-49%) scale(.97); }
+  }
+  /* 떠오르는 불씨 */
+  .embers { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .embers i {
+    position: absolute; bottom: -10px; width: 3px; height: 3px; border-radius: 50%;
+    background: var(--flame); box-shadow: 0 0 6px 1px rgba(255,154,60,.8);
+    animation: rise linear infinite;
+  }
+  @keyframes rise {
+    0% { transform: translateY(0) scale(1); opacity: 0; }
+    15% { opacity: .9; }
+    100% { transform: translateY(-80vh) translateX(20px) scale(.3); opacity: 0; }
+  }
+
+  .hero-inner { position: relative; z-index: 3; max-width: 860px; }
+  .tag {
+    display: inline-block; font-weight: 700; font-size: 12.5px; letter-spacing: 4px;
+    color: #1c130a; background: linear-gradient(180deg, var(--gold-soft), var(--gold));
+    padding: 7px 20px; border-radius: 999px; margin-bottom: 30px;
+    box-shadow: 0 6px 22px rgba(216,178,90,.3);
+  }
+  .hero h1 {
+    font-family: "Cinzel", serif; font-weight: 900;
+    font-size: clamp(52px, 13vw, 128px); line-height: .95; letter-spacing: 1px;
+    color: #f3e7c8;
+    text-shadow: 0 2px 0 #000, 0 0 44px rgba(255,154,60,.35), 0 0 14px rgba(255,154,60,.5);
+  }
+  .hero .subtitle {
+    font-family: "Cinzel", serif; font-weight: 500; letter-spacing: 8px;
+    font-size: clamp(13px, 2.6vw, 20px); color: var(--gold); margin-top: 12px; text-transform: uppercase;
+  }
+  .hero .lead { font-size: clamp(15px, 2.2vw, 19px); color: var(--text-dim); margin: 22px auto 0; max-width: 560px; line-height: 1.7; }
+
+  .cta-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 38px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px; text-decoration: none;
+    font-weight: 700; font-size: 15.5px; padding: 15px 28px; border-radius: var(--radius);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--gold-soft), var(--gold)); color: #241809; box-shadow: 0 10px 28px rgba(216,178,90,.32); }
+  .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 16px 38px rgba(216,178,90,.5); }
+  .btn-ghost { background: rgba(255,255,255,.04); color: var(--parch); border: 1px solid rgba(216,178,90,.35); }
+  .btn-ghost:hover { transform: translateY(-3px); border-color: var(--gold); color: #fff; }
+
+  .scroll-cue { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 3; color: var(--text-faint); font-size: 12px; letter-spacing: 2px; animation: bob 2s ease-in-out infinite; }
+  @keyframes bob { 0%,100%{ transform: translate(-50%,0);} 50%{ transform: translate(-50%,8px);} }
+
+  /* ===== 공통 ===== */
+  section.band { position: relative; padding: 92px 20px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.show { opacity: 1; transform: none; }
+  .sec-title { text-align: center; margin-bottom: 52px; }
+  .sec-title h2 { font-family: "Cinzel", serif; font-weight: 700; font-size: clamp(28px, 5vw, 44px); color: #f2e6c6; letter-spacing: 1px; }
+  .sec-title span { display: block; margin-top: 10px; color: var(--text-dim); font-size: 14.5px; letter-spacing: 1px; }
+
+  /* 소개 */
+  .intro { background: linear-gradient(180deg, var(--stone-0), var(--stone-1)); text-align: center; }
+  .intro p { font-family: "Cinzel", serif; font-weight: 500; font-size: clamp(22px, 4.4vw, 40px); line-height: 1.5; color: #f1e5c5; }
+  .intro p .m { color: var(--flame); }
+
+  /* 특징: 석판 카드 */
+  .features { background: var(--stone-1); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 22px; }
+  .stone-card {
+    background: linear-gradient(180deg, var(--stone-2), #181109);
+    border: 1px solid rgba(216,178,90,.22);
+    border-radius: var(--radius); padding: 30px 26px 32px;
+    box-shadow: 0 16px 36px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.04);
+    transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+  }
+  .stone-card:hover { transform: translateY(-7px); border-color: var(--gold); box-shadow: 0 22px 46px rgba(0,0,0,.6), 0 0 24px rgba(216,178,90,.18); }
+  .stone-card .ico { font-size: 34px; margin-bottom: 14px; display: block; filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+  .stone-card h3 { font-family: "Cinzel", serif; font-weight: 700; font-size: 20px; margin-bottom: 9px; color: var(--gold-soft); }
+  .stone-card p { font-size: 14.5px; line-height: 1.75; color: var(--text-dim); }
+
+  /* 스크린샷 */
+  .shots-band { background: linear-gradient(180deg, var(--stone-1), var(--stone-0)); }
+  .shot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .shot {
+    position: relative; border-radius: var(--radius); overflow: hidden;
+    border: 1px solid rgba(216,178,90,.2); box-shadow: 0 14px 34px rgba(0,0,0,.5);
+    aspect-ratio: 16 / 9; background: #000;
+  }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s ease; }
+  .shot:hover img { transform: scale(1.05); }
+  .shot .cap {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 16px 12px;
+    background: linear-gradient(180deg, transparent, rgba(0,0,0,.8));
+    font-size: 13px; color: var(--parch); letter-spacing: .5px;
+  }
+
+  /* 룬 트리 하이라이트 */
+  .rune-band { background: radial-gradient(90% 120% at 50% -10%, #1a2238 0%, transparent 55%), var(--stone-0); }
+  .rune-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; }
+  .rune-grid .txt h2 { font-family: "Cinzel", serif; font-weight: 700; font-size: clamp(26px, 4.4vw, 40px); color: #eaf2ff; margin-bottom: 16px; }
+  .rune-grid .txt p { color: var(--text-dim); font-size: 15.5px; line-height: 1.85; margin-bottom: 14px; }
+  .rune-grid .txt .hl { color: var(--mana); font-weight: 700; }
+  .rune-grid .media { border-radius: var(--radius); overflow: hidden; border: 1px solid rgba(88,176,255,.25); box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 30px rgba(88,176,255,.12); }
+  .rune-grid .media img { width: 100%; display: block; }
+
+  /* CTA */
+  .cta-band { background: radial-gradient(90% 120% at 50% -20%, #33230f 0%, transparent 60%), var(--stone-0); text-align: center; }
+  .cta-band h2 { font-family: "Cinzel", serif; font-weight: 700; font-size: clamp(28px, 5vw, 46px); color: #f2e6c6; margin-bottom: 12px; }
+  .cta-band p { color: var(--text-dim); margin-bottom: 28px; line-height: 1.7; }
+  .store-badges { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .store-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.04); border: 1px dashed rgba(216,178,90,.3); color: var(--text-dim); font-size: 13px; padding: 12px 18px; border-radius: 12px; }
+
+  /* FOOTER */
+  footer { background: #080605; border-top: 1px solid rgba(216,178,90,.12); padding: 32px 20px; text-align: center; color: var(--text-dim); font-size: 13px; }
+  footer a { text-decoration: none; border-bottom: 1px solid rgba(216,178,90,.25); }
+  footer a:hover { color: var(--gold); }
+  footer .copy { margin-top: 10px; color: #5f573f; }
+
+  @media (max-width: 760px) {
+    .torch { display: none; }
+    .rune-grid { grid-template-columns: 1fr; gap: 26px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ===================== HERO ===================== -->
+  <header class="hero">
+    <div class="torch left"><div class="glow"></div></div>
+    <div class="torch right"><div class="glow"></div></div>
+    <div class="embers" id="embers"></div>
+
+    <div class="hero-inner">
+      <span class="tag">COMING SOON</span>
+      <h1 class="serif">WitchMaze</h1>
+      <div class="subtitle">3D Pixel Dungeon</div>
+      <p class="lead">횃불 하나 들고 내려가는 3D 픽셀 던전 로그라이크.<br />내려갈 때마다 미궁은 새로 짜인다.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#about">게임 살펴보기</a>
+        <a class="btn btn-ghost" href="#runes">룬 트리 보기</a>
+      </div>
+    </div>
+    <div class="scroll-cue">SCROLL ↓</div>
+  </header>
+
+  <!-- ===================== 소개 ===================== -->
+  <section class="band intro" id="about">
+    <div class="wrap reveal">
+      <p>층을 내려갈수록 던전은 깊어지고,<br /><span class="m">죽으면 처음부터.</span><br />하지만 쌓아 올린 룬은 사라지지 않는다.</p>
+    </div>
+  </section>
+
+  <!-- ===================== 특징 ===================== -->
+  <section class="band features">
+    <div class="wrap">
+      <div class="sec-title reveal">
+        <h2>이런 게임이에요</h2>
+        <span>로그라이크 · 던전 크롤러 · 3D 픽셀 · Steam</span>
+      </div>
+      <div class="cards">
+        <div class="stone-card reveal">
+          <span class="ico">🧱</span>
+          <h3>매번 바뀌는 미궁</h3>
+          <p>돌의 전당부터 석실까지, 들어설 때마다 새로 짜이는 던전. 방이 많은 층, 붐비는 층 등 층마다 다른 지형과 위험이 기다립니다.</p>
+        </div>
+        <div class="stone-card reveal">
+          <span class="ico">⚔️</span>
+          <h3>상태이상 전투</h3>
+          <p>냉기·화상·암흑 같은 상태이상을 걸고 피하며 싸우는 실시간 전투. MP를 소모하는 스킬과 회피 타이밍이 생존을 가릅니다.</p>
+        </div>
+        <div class="stone-card reveal">
+          <span class="ico">🔥</span>
+          <h3>룬 트리 성장</h3>
+          <p>클리어로 모은 소울 불꽃으로 별자리 모양의 룬 트리를 영구 강화. 한 판 한 판이 다음 도전을 더 강하게 만듭니다.</p>
+        </div>
+        <div class="stone-card reveal">
+          <span class="ico">🍖</span>
+          <h3>생존 관리</h3>
+          <p>HP·MP에 더해 허기(Hunger)까지. 아이템을 감정(Kinds identified)하고 자원을 관리하며 한 층이라도 더 내려가세요.</p>
+        </div>
+        <div class="stone-card reveal">
+          <span class="ico">🤝</span>
+          <h3>협동 플레이</h3>
+          <p>Co-op 모드로 친구와 함께 던전으로. 혼자서는 버거운 층도 둘이라면 더 깊이 파고들 수 있습니다.</p>
+        </div>
+        <div class="stone-card reveal">
+          <span class="ico">🎖️</span>
+          <h3>점수와 도전</h3>
+          <p>생존 점수와 클리어 보너스에 난이도 배수를 곱한 최종 스코어. 더 높은 난이도, 더 깊은 층에 도전해 기록을 경신하세요.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 스크린샷 ===================== -->
+  <section class="band shots-band">
+    <div class="wrap">
+      <div class="sec-title reveal"><h2>게임 화면</h2></div>
+      <div class="shot-grid">
+        <div class="shot reveal"><img src="assets/witchmaze-hero.webp" alt="WitchMaze 타이틀 화면" loading="lazy" /><div class="cap">횃불이 밝힌 미궁의 입구</div></div>
+        <div class="shot reveal"><img src="assets/witchmaze-play1.png" alt="던전 17층 전투" loading="lazy" /><div class="cap">던전 17층 · 몰려드는 적들과의 교전</div></div>
+        <div class="shot reveal"><img src="assets/witchmaze-play2.webp" alt="던전 7층 전투" loading="lazy" /><div class="cap">상태이상을 주고받는 실시간 전투</div></div>
+        <div class="shot reveal"><img src="assets/witchmaze-clear.png" alt="던전 클리어 결과" loading="lazy" /><div class="cap">클리어 정산 · 점수와 소울 획득</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 룬 트리 ===================== -->
+  <section class="band rune-band" id="runes">
+    <div class="wrap">
+      <div class="rune-grid">
+        <div class="txt reveal">
+          <h2>소울로 엮는 룬 트리</h2>
+          <p>던전을 클리어하면 <span class="hl">소울 불꽃</span>을 얻습니다. 밤하늘 별자리처럼 펼쳐진 룬 트리에서, 이 불꽃으로 공격·방어·생존 룬을 영구히 강화하세요.</p>
+          <p>업그레이드는 <span class="hl">다음 판부터 적용</span>되고, 레벨이 오를수록 새로운 룬이 열립니다. 죽어도 사라지지 않는 성장이 로그라이크의 매 도전을 이어 줍니다.</p>
+        </div>
+        <div class="media reveal"><img src="assets/witchmaze-runes.png" alt="WitchMaze 룬 트리 화면" loading="lazy" /></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CTA ===================== -->
+  <section class="band cta-band">
+    <div class="wrap reveal">
+      <h2>출시 소식을 가장 먼저</h2>
+      <p>WitchMaze는 현재 개발 중입니다. Steam 출시 소식을 준비하고 있어요.</p>
+      <!-- 스토어/위시리스트 링크가 열리면 아래 배지를 실제 링크로 교체하세요
+      <div class="store-badges">
+        <a class="store-badge" href="스팀_링크" target="_blank" rel="noopener">🎮 Steam 위시리스트</a>
+      </div>
+      -->
+      <div class="store-badges">
+        <span class="store-badge">🎮 Steam · 준비 중</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer>
+    <div>개발 : <a href="index.html">우리에 게임즈</a> · <a href="privacy.html">개인정보처리방침</a></div>
+    <div class="copy">© 2026 우리에 게임즈. All rights reserved.</div>
+  </footer>
+
+  <script>
+    // 불씨 생성
+    (function () {
+      var host = document.getElementById("embers");
+      if (!host) return;
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < 26; i++) {
+        var e = document.createElement("i");
+        e.style.left = Math.random() * 100 + "%";
+        e.style.animationDuration = (Math.random() * 5 + 5).toFixed(1) + "s";
+        e.style.animationDelay = (Math.random() * 6).toFixed(1) + "s";
+        var sc = (Math.random() * 1.2 + 0.6).toFixed(2);
+        e.style.transform = "scale(" + sc + ")";
+        frag.appendChild(e);
+      }
+      host.appendChild(frag);
+    })();
+
+    // 스크롤 등장
+    (function () {
+      var items = document.querySelectorAll(".reveal");
+      if (!("IntersectionObserver" in window)) { items.forEach(function (el){ el.classList.add("show"); }); return; }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("show"); io.unobserve(e.target); } });
+      }, { threshold: 0.15 });
+      items.forEach(function (el) { io.observe(el); });
+    })();
+  </script>
+</body>
+</html>
